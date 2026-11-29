@@ -22,6 +22,22 @@ export interface AdminPartner {
     paid_total: number;
 }
 
+export interface PartnerApplication {
+    id: string;
+    userId: string;
+    status: 'pending' | 'approved' | 'rejected';
+    note: string | null;
+    date: string;
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+}
+
+export interface PartnerApplicationDecision {
+    decision: 'approve' | 'reject';
+    note?: string;
+}
+
 export interface CreatePartnerPayload {
     email: string;
     password: string;
@@ -69,6 +85,15 @@ interface MarkPaidWire {
 }
 
 export const partnersApi = {
+    applications: async (): Promise<PartnerApplication[]> => {
+        const response = await apiClient.get<{ data: PartnerApplication[] }>('/admin/partners/applications');
+        return response.data.data;
+    },
+
+    decideApplication: async (id: string, payload: PartnerApplicationDecision): Promise<void> => {
+        await apiClient.post(`/admin/partners/applications/${id}/decision`, payload);
+    },
+
     promote: async (partnerId: string, payload: { note: string }): Promise<AdminPartner> => {
         const response = await apiClient.post<PartnerMutationWire>(`/admin/partners/${partnerId}/promote`, payload);
         return response.data.data;

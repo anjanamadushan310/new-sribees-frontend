@@ -13,6 +13,7 @@ import React, { useState } from 'react';
 import {
     Card,
     Table,
+    Tabs,
     Button,
     Space,
     Tag,
@@ -35,6 +36,7 @@ import {
     WalletOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { partnersApi } from '../../api/partners.api';
 import type {
@@ -45,6 +47,7 @@ import type {
 } from '../../api/partners.api';
 
 import ReferralCampaigns from './ReferralCampaigns';
+import PartnerApplications from './PartnerApplications';
 
 const { Title, Text } = Typography;
 
@@ -76,6 +79,8 @@ interface PartnerFormValues {
 import PromotePartnerModal from './PromotePartnerModal';
 
 const PartnerList: React.FC = () => {
+    const [params, setParams] = useSearchParams();
+    const selectedTab = params.get('tab') === 'applications' ? 'applications' : 'partners';
     const { message } = App.useApp();
     const queryClient = useQueryClient();
     const [form] = Form.useForm<PartnerFormValues>();
@@ -394,26 +399,48 @@ const PartnerList: React.FC = () => {
                 </Space>
             </div>
 
-            <Card>
-                <Input
-                    placeholder="Search by name or email"
-                    allowClear
-                    prefix={<SearchOutlined />}
-                    style={{ width: 320, marginBottom: 16 }}
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                />
+            <Tabs
+                activeKey={selectedTab}
+                onChange={(key) => {
+                    const next = new URLSearchParams(params);
+                    if (key === 'applications') next.set('tab', 'applications');
+                    else next.delete('tab');
+                    setParams(next);
+                }}
+                items={[
+                    {
+                        key: 'partners',
+                        label: 'Partners',
+                        children: (
+                            <Card>
+                                <Input
+                                    placeholder="Search by name or email"
+                                    allowClear
+                                    prefix={<SearchOutlined />}
+                                    style={{ width: 320, marginBottom: 16 }}
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                />
 
-                <Table
-                    rowKey="partner_id"
-                    columns={columns}
-                    dataSource={filtered}
-                    loading={isLoading}
-                    locale={{ emptyText: isError ? 'Failed to load partners.' : 'No partners yet.' }}
-                    scroll={{ x: 'max-content' }}
-                    pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Total ${t} partners` }}
-                />
-            </Card>
+                                <Table
+                                    rowKey="partner_id"
+                                    columns={columns}
+                                    dataSource={filtered}
+                                    loading={isLoading}
+                                    locale={{ emptyText: isError ? 'Failed to load partners.' : 'No partners yet.' }}
+                                    scroll={{ x: 'max-content' }}
+                                    pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (t) => `Total ${t} partners` }}
+                                />
+                            </Card>
+                        ),
+                    },
+                    {
+                        key: 'applications',
+                        label: 'Applications',
+                        children: <PartnerApplications />,
+                    },
+                ]}
+            />
 
             {promoting && <PromotePartnerModal partner={promoting} onClose={() => setPromoting(null)} />}
             <Modal
