@@ -19,6 +19,8 @@ export interface InventoryItem {
     product_name: string;
     sourcing_group?: SourcingGroup | null;
     sku: string | null;
+    primary_image?: string | null;
+    image_url?: string | null;
     branch_id: string;
     branch_name: string;
     // Pricing: the local override (null = not set), the global fallback, and

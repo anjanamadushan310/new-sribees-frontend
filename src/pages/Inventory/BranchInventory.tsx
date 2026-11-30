@@ -25,6 +25,7 @@ import {
     App,
     Typography,
     Descriptions,
+    Image,
 } from 'antd';
 import {
     EditOutlined,
@@ -33,6 +34,7 @@ import {
     InfoCircleOutlined,
     LockOutlined,
     ReloadOutlined,
+    PictureOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -421,14 +423,49 @@ const BranchInventory: React.FC = () => {
     const columns: ColumnsType<InventoryItem> = [
         {
             title: 'Product',
-            dataIndex: 'product_name',
-            key: 'product_name',
-            render: (name: string, item) => (
-                <Space orientation="vertical" size={4}>
-                    <Text strong>{name}</Text>
-                    <Tag>{item.sourcing_group ? sourcingLabels[item.sourcing_group] : 'Unclassified'}</Tag>
-                </Space>
-            ),
+            key: 'product_info',
+            render: (_, record) => {
+                const url = record.primary_image || record.image_url;
+                return (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div
+                            style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 8,
+                                overflow: 'hidden',
+                                background: '#f8fafc',
+                                border: '1px solid #e2e8f0',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                            }}
+                        >
+                            {url ? (
+                                <Image
+                                    src={url}
+                                    width={44}
+                                    height={44}
+                                    style={{ objectFit: 'cover', borderRadius: 8 }}
+                                    preview={{ mask: null }}
+                                />
+                            ) : (
+                                <PictureOutlined style={{ fontSize: 18, color: '#94a3b8' }} />
+                            )}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                            <Space orientation="vertical" size={4}>
+                                <Text strong style={{ fontSize: 13.5, color: '#0f172a', display: 'block' }}>
+                                    {record.product_name}
+                                </Text>
+                                <Tag>{record.sourcing_group ? sourcingLabels[record.sourcing_group] : 'Unclassified'}</Tag>
+                            </Space>
+                        </div>
+                    </div>
+                );
+            },
+        },
         },
         {
             title: 'SKU',
@@ -743,7 +780,18 @@ const BranchInventory: React.FC = () => {
                     <>
                         <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
                             <Descriptions.Item label="Product">
-                                {editing.product_name}
+                                <Space size={10} align="center">
+                                    {(editing.primary_image || editing.image_url) && (
+                                        <Image
+                                            src={editing.primary_image || editing.image_url || ''}
+                                            width={36}
+                                            height={36}
+                                            style={{ objectFit: 'cover', borderRadius: 6 }}
+                                            preview={{ mask: null }}
+                                        />
+                                    )}
+                                    <Text strong>{editing.product_name}</Text>
+                                </Space>
                             </Descriptions.Item>
                             <Descriptions.Item label="SKU">
                                 {editing.sku || '—'}
