@@ -466,7 +466,6 @@ const BranchInventory: React.FC = () => {
                 );
             },
         },
-        },
         {
             title: 'SKU',
             dataIndex: 'sku',
