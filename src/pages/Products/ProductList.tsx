@@ -12,6 +12,7 @@ import {
     Space,
     Tag,
     Image,
+    Input,
     Popconfirm,
     App,
     Checkbox,
@@ -21,6 +22,7 @@ import {
 } from 'antd';
 import {
     PlusOutlined,
+    DownloadOutlined,
     EditOutlined,
     DeleteOutlined,
     EyeOutlined,
@@ -36,12 +38,14 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { productsApi, PRICE_REVIEW_LEVELS } from '../../api/products.api';
-import type { AdminProduct, ProductMovement, StockState, PriceReviewLevel } from '../../api/products.api';
+import type { AdminProduct, ProductMovement, StockState, PriceReviewLevel, ProductListParams } from '../../api/products.api';
+import { branchesApi } from '../../api/branches.api';
 import { categoriesApi } from '../../api/categories.api';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuthStore } from '../../store/authStore';
 import { AdminRole } from '../../types/admin.types';
 import { DebouncedSearchInput } from '../../components/common/DebouncedSearchInput';
+import { downloadCatalogWorkbook } from './catalogExport';
 
 const formatLKR = (value: number): string =>
     new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR' }).format(value ?? 0);
@@ -253,6 +257,16 @@ const ProductList: React.FC = () => {
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [search, setSearch] = useState('');
+    const [brand, setBrand] = useState('');
+    const [subBrand, setSubBrand] = useState('');
+    const isSuperAdmin = role === AdminRole.SUPER_ADMIN;
+    const [reportBranchId, setReportBranchId] = useState<string>();
+    const { data: branches = [], isError: branchesUnavailable } = useQuery({
+        queryKey: ['admin', 'branches'],
+        queryFn: branchesApi.list,
+        enabled: isSuperAdmin,
+    });
+    const reportBranch = branches.find((branch) => branch.branch_id === reportBranchId);
     const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
     const [subcategoryId, setSubcategoryId] = useState<string | undefined>(undefined);
     const [isActive, setIsActive] = useState<boolean | undefined>(undefined);
@@ -279,31 +293,35 @@ const ProductList: React.FC = () => {
         [categories, categoryId]
     );
 
-    const listKey = [
-        'admin',
-        'products',
-        { page, pageSize, search, categoryId, subcategoryId, priceReviewLevel, isActive, stockFilter, movement, salesSort, quickSale, perishable },
-    ];
-
-    const { data, isLoading, isError } = useQuery({
-        queryKey: listKey,
-        queryFn: () =>
-            productsApi.list({
-                page,
-                limit: pageSize,
-                search: search || undefined,
-                category_id: categoryId,
-                subcategory_id: subcategoryId,
-                is_active: isActive,
-                price_review_level: priceReviewLevel,
-                stock_state: stockFilter,
-                movement,
-                sort_by: salesSort ? 'units_sold_30d' : undefined,
-                sort_order: salesSort,
-                on_quick_sale: quickSale || undefined,
-                perishable_only: perishable || undefined,
-            }),
+    const filters: ProductListParams = {
+        search: search || undefined,
+        brand: isSuperAdmin ? brand.trim() || undefined : undefined,
+        sub_brand: isSuperAdmin ? subBrand.trim() || undefined : undefined,
+        branch_id: isSuperAdmin ? reportBranchId : undefined,
+        category_id: categoryId,
+        subcategory_id: subcategoryId,
+        is_active: isActive,
+        price_review_level: priceReviewLevel,
+        stock_state: stockFilter,
+        movement,
+        sort_by: salesSort ? 'units_sold_30d' : undefined,
+        sort_order: salesSort,
+        on_quick_sale: quickSale || undefined,
+        perishable_only: perishable || undefined,
+    };
+    const listParams = { ...filters, page, limit: pageSize };
+    const { data, isLoading, isFetching, isError } = useQuery({
+        queryKey: ['admin', 'products', listParams],
+        queryFn: () => productsApi.list(listParams),
         placeholderData: keepPreviousData,
+    });
+
+    const exportCatalog = useMutation({
+        mutationFn: (params: ProductListParams) => downloadCatalogWorkbook(params, reportBranch?.name),
+        onSuccess: (count) => message.success(count
+            ? `Exported ${count} products. Open the workbook in Google Sheets.`
+            : 'No matching products to export.'),
+        onError: () => message.error('Could not export the catalog. Refresh the list and try again.'),
     });
 
     const deleteMutation = useMutation({
@@ -334,12 +352,15 @@ const ProductList: React.FC = () => {
     );
 
     const hasActiveFilters = Boolean(
-        search || categoryId || subcategoryId || priceReviewLevel !== undefined || isActive !== undefined || stockFilter || movement || salesSort || quickSale || perishable
+        search || filters.brand || filters.sub_brand || filters.branch_id || categoryId || subcategoryId || priceReviewLevel !== undefined || isActive !== undefined || stockFilter || movement || salesSort || quickSale || perishable
     );
 
     const handleResetFilters = () => {
         setPage(1);
         setSearch('');
+        setBrand('');
+        setSubBrand('');
+        setReportBranchId(undefined);
         setCategoryId(undefined);
         setSubcategoryId(undefined);
         setPriceReviewLevel(undefined);
@@ -382,6 +403,9 @@ const ProductList: React.FC = () => {
                                 {record.name}
                             </a>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                {(record.brand || record.sub_brand) && (
+                                    <div>{[record.brand, record.sub_brand].filter(Boolean).join(' / ')}</div>
+                                )}
                                 {record.sku ? (
                                     <span className="product-sku-pill">{record.sku}</span>
                                 ) : (
@@ -463,7 +487,7 @@ const ProductList: React.FC = () => {
             },
         },
         {
-            title: isBranchScoped ? 'Branch Stock' : 'Stock Across Branches',
+            title: isBranchScoped || reportBranchId ? 'Stock on Hand' : 'Stock Across Branches',
             key: 'stock',
             width: 145,
             render: (_: unknown, record: AdminProduct) => {
@@ -482,13 +506,28 @@ const ProductList: React.FC = () => {
                                 background: meta.color,
                             }}
                         />
-                        <span>{meta.label(record.stock_quantity)}</span>
+                        <span>{record.stock_grams == null
+                            ? meta.label(record.stock_quantity)
+                            : `${(record.stock_grams / 1000).toLocaleString()} kg`}</span>
                     </div>
                 );
             },
             sorter: (a: AdminProduct, b: AdminProduct) =>
                 a.stock_quantity - b.stock_quantity,
         },
+        ...(reportBranchId ? [{
+            title: 'Available Stock',
+            key: 'available_quantity',
+            width: 135,
+            render: (_: unknown, record: AdminProduct) => (
+                <div>
+                    <Tooltip title={record.stock_mode === 'loose' ? 'Count based on the smallest weight option.' : undefined}>
+                        {record.available_quantity ?? '—'}{record.stock_mode === 'loose' || record.stock_mode === 'packed' ? ' packs' : ''}
+                    </Tooltip>
+                    <div style={{ fontSize: 12, color: '#64748b' }}>{record.reserved_quantity ?? 0} reserved</div>
+                </div>
+            ),
+        }] : []),
         {
             title: (
                 <Tooltip title="Units sold on delivered orders placed within the last 30 days.">
@@ -525,13 +564,16 @@ const ProductList: React.FC = () => {
             },
         },
         {
-            title: isBranchScoped ? 'Selling Price' : 'Base Price',
+            title: isBranchScoped || reportBranchId ? 'Selling Price' : 'Base Price',
             key: 'price',
             width: 140,
             render: (_, record) => (
                 <div>
-                    <div className="product-price-main">{formatLKR(displayPrice(record))}</div>
-                    {isBranchScoped && record.branch_price == null ? (
+                    <div className="product-price-main">{formatLKR(reportBranchId ? record.discount_price ?? displayPrice(record) : displayPrice(record))}</div>
+                    {reportBranchId && record.discount_price != null && (
+                        <div style={{ fontSize: 12, color: '#64748b' }}>Base {formatLKR(record.price)}</div>
+                    )}
+                    {(isBranchScoped || reportBranchId) && record.branch_price == null ? (
                         <span style={{ fontSize: 10.5, color: '#64748b', background: '#f8fafc', padding: '1px 5px', borderRadius: 4 }}>
                             Catalog price
                         </span>
@@ -778,25 +820,34 @@ const ProductList: React.FC = () => {
                         Manage global catalog inventory, branch selling prices, categories, and sales velocity.
                     </div>
                 </div>
-                {canAddProduct && (
-                    <Button
-                        type="primary"
-                        icon={<PlusOutlined />}
-                        onClick={() => navigate('/products/new')}
-                        style={{
-                            background: 'linear-gradient(135deg, #E11D48 0%, #D81B60 100%)',
-                            border: 'none',
-                            borderRadius: 12,
-                            height: 42,
-                            padding: '0 20px',
-                            fontWeight: 700,
-                            fontSize: 13.5,
-                            boxShadow: '0 4px 14px rgba(216, 27, 96, 0.25)',
-                        }}
-                    >
-                        Add Product
-                    </Button>
-                )}
+                <Space wrap>
+                    {isSuperAdmin && (
+                        <Button icon={<DownloadOutlined />} loading={exportCatalog.isPending}
+                            disabled={isFetching || isError || !data?.total}
+                            onClick={() => exportCatalog.mutate(filters)}>
+                            Download for Google Sheets
+                        </Button>
+                    )}
+                    {canAddProduct && (
+                        <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={() => navigate('/products/new')}
+                            style={{
+                                background: 'linear-gradient(135deg, #E11D48 0%, #D81B60 100%)',
+                                border: 'none',
+                                borderRadius: 12,
+                                height: 42,
+                                padding: '0 20px',
+                                fontWeight: 700,
+                                fontSize: 13.5,
+                                boxShadow: '0 4px 14px rgba(216, 27, 96, 0.25)',
+                            }}
+                        >
+                            Add Product
+                        </Button>
+                    )}
+                </Space>
             </div>
 
             {/* Quick Overview Metric Cards (Shopify Style) */}
@@ -863,6 +914,27 @@ const ProductList: React.FC = () => {
                                 urlParam="q"
                                 style={{ width: 280, borderRadius: 10 }}
                             />
+                            {isSuperAdmin && (
+                                <Select<string>
+                                    aria-label="Filter by branch"
+                                    placeholder={branchesUnavailable ? 'Could not load branches' : 'All branches'}
+                                    allowClear showSearch optionFilterProp="label"
+                                    style={{ width: 190 }}
+                                    value={reportBranchId}
+                                    onChange={(value) => { setPage(1); setReportBranchId(value); }}
+                                    options={branches.map((branch) => ({ label: branch.name, value: branch.branch_id }))}
+                                />
+                            )}
+                            {isSuperAdmin && (
+                                <Input aria-label="Filter by brand" placeholder="Brand, e.g. CBL" allowClear
+                                    maxLength={100} value={brand} style={{ width: 200 }}
+                                    onChange={(event) => { setPage(1); setBrand(event.target.value); }} />
+                            )}
+                            {isSuperAdmin && (
+                                <Input aria-label="Filter by sub-brand" placeholder="Sub-brand, e.g. Munchee" allowClear
+                                    maxLength={100} value={subBrand} style={{ width: 210 }}
+                                    onChange={(event) => { setPage(1); setSubBrand(event.target.value); }} />
+                            )}
                             <Select<string>
                                 placeholder="All categories"
                                 style={{ width: 190 }}

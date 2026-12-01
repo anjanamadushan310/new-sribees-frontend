@@ -48,8 +48,6 @@ export interface ProductCategoryRef {
 }
 
 // Product as returned by the admin list/detail endpoints.
-// `price` / `stock_quantity` are the GLOBAL template values here — the admin
-// catalog has no branch context. Per-branch prices live in the Inventory API.
 export interface AdminProduct {
     product_id: string;
     /**
@@ -57,6 +55,8 @@ export interface AdminProduct {
      * language has no translation, so they are always populated.
      */
     name: string;
+    brand?: string | null;
+    sub_brand?: string | null;
     slug: string;
     description?: string | null;
     short_description?: string | null;
@@ -89,6 +89,10 @@ export interface AdminProduct {
     global_price?: number | null;
     compare_at_price?: number | null;
     stock_quantity: number;
+    reserved_quantity?: number;
+    available_quantity?: number;
+    stock_grams?: number | null;
+    discount_price?: number | null;
     weight?: number | null;
     weight_unit?: string | null;
     delivery_fee_per_kg?: number | null;
@@ -152,6 +156,8 @@ export interface AdminProduct {
 // Create/update payload — matches ProductCreate / ProductUpdate on the backend
 export interface ProductPayload {
     name: string;
+    brand?: string | null;
+    sub_brand?: string | null;
     slug: string;
     description?: string | null;
     short_description?: string | null;
@@ -194,17 +200,14 @@ export interface ProductListParams {
     page?: number;
     limit?: number;
     search?: string;
+    brand?: string;
+    sub_brand?: string;
+    branch_id?: string;
     category_id?: string;
     subcategory_id?: string;
     is_active?: boolean;
     sort_by?: 'created_at' | 'price' | 'name' | 'view_count' | 'units_sold_30d';
     sort_order?: 'asc' | 'desc';
-    /**
-     * Branch-derived filters. The server applies these to the requested PAGE
-     * (the bands are computed per branch, not stored), so a filtered view can
-     * return fewer than `limit` rows while `total` still reports the
-     * unfiltered count.
-     */
     movement?: ProductMovement;
     stock_state?: StockState | 'low_or_out';
     on_quick_sale?: boolean;

@@ -72,6 +72,8 @@ const slugify = (text: string): string =>
         .replace(/^-+|-+$/g, '');
 
 interface ProductFormValues {
+    brand?: string;
+    sub_brand?: string;
     name: string;
     name_si?: string;
     name_ta?: string;
@@ -709,6 +711,8 @@ const ProductForm: React.FC = () => {
             const globalPrice = product.global_price ?? product.price;
             form.setFieldsValue({
                 name: product.name,
+                brand: product.brand ?? undefined,
+                sub_brand: product.sub_brand ?? undefined,
                 name_si: product.name_si ?? undefined,
                 name_ta: product.name_ta ?? undefined,
                 slug: product.slug,
@@ -848,6 +852,8 @@ const ProductForm: React.FC = () => {
 
             const payload: ProductPayload = {
                 name: values.name.trim(),
+                brand: values.brand?.trim() || null,
+                sub_brand: values.sub_brand?.trim() || null,
                 name_si: values.name_si?.trim() || null,
                 name_ta: values.name_ta?.trim() || null,
                 slug: (values.slug || slugify(values.name)).trim(),
@@ -1339,6 +1345,19 @@ const ProductForm: React.FC = () => {
                                         },
                                     ]}
                                 />
+
+                                <Row gutter={16}>
+                                    <Col xs={24} md={12}>
+                                        <Form.Item label="Brand" name="brand">
+                                            <Input disabled={catalogDisabled} maxLength={100} placeholder="e.g. CBL" />
+                                        </Form.Item>
+                                    </Col>
+                                    <Col xs={24} md={12}>
+                                        <Form.Item label="Sub-brand" name="sub_brand" extra="Leave blank if the product has no sub-brand.">
+                                            <Input disabled={catalogDisabled} maxLength={100} placeholder="e.g. Munchee" />
+                                        </Form.Item>
+                                    </Col>
+                                </Row>
 
                                 <Row gutter={16}>
                                     <Col xs={24} md={12}>
