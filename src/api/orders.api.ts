@@ -202,6 +202,10 @@ export interface OrderCourier {
     /** Their side: booked, picked_up, out_for_delivery, delivered, failed, returned… */
     tracking_status: string | null;
     tracking_url: string | null;
+    /** Set once SribeesExpress handed the parcel to a partner courier (Koombiyo). */
+    partner_courier?: string | null;
+    partner_tracking_no?: string | null;
+    partner_tracking_url?: string | null;
     tracking_updated_at: string | null;
     /** Where the rider was told to collect, snapshotted at booking time. */
     pickup_location_name: string | null;

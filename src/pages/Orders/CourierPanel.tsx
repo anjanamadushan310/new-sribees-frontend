@@ -258,6 +258,20 @@ const CourierPanel: React.FC<CourierPanelProps> = ({ order, onChanged }) => {
                                 )}
                             </Space>
                         </Descriptions.Item>
+                        {courier.partner_tracking_no && (
+                            <Descriptions.Item label={`${courier.partner_courier ?? 'Partner'} tracking`}>
+                                <Space>
+                                    <Text copyable strong>
+                                        {courier.partner_tracking_no}
+                                    </Text>
+                                    {courier.partner_tracking_url?.startsWith('https://') && (
+                                        <a href={courier.partner_tracking_url} target="_blank" rel="noreferrer">
+                                            Track
+                                        </a>
+                                    )}
+                                </Space>
+                            </Descriptions.Item>
+                        )}
                         <Descriptions.Item label="Courier Status">
                             <Space>
                                 {trackingTag(courier.tracking_status)}

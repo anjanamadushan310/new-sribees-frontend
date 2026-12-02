@@ -305,6 +305,23 @@ const BranchInventory: React.FC = () => {
         },
     });
 
+    // "Ships outside our own area": may this go to an address a partner
+    // courier (Koombiyo) delivers to? One row from the table, or many at once.
+    const [selectedIds, setSelectedIds] = useState<React.Key[]>([]);
+    const outOfAreaMutation = useMutation({
+        mutationFn: ({ ids, value }: { ids: string[]; value: boolean }) =>
+            inventoryApi.setShipsOutOfArea(ids, value),
+        onSuccess: (res, { value }) => {
+            message.success(
+                `${res.updated} item(s) ${value ? 'will now' : 'will no longer'} ship outside our own delivery area.`
+            );
+            setSelectedIds([]);
+            queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] });
+        },
+        onError: (err: unknown) =>
+            message.error(apiDetailMessage(err) ?? 'Failed to update the outside-area setting.'),
+    });
+
     // A Super Admin sees every branch at once, so "add a product" is ambiguous
     // until they pick one. Scoped admins always have exactly one target branch.
     const targetBranchId = showBranchColumn ? branchId : data?.scope.branch_id ?? undefined;
@@ -370,6 +387,7 @@ const BranchInventory: React.FC = () => {
             referral_commission_percentage: item.referral_commission_percentage,
             is_on_sale: item.is_on_sale,
             is_active: item.is_active,
+            ships_out_of_area: item.ships_out_of_area ?? true,
         });
     };
 
@@ -535,6 +553,33 @@ const BranchInventory: React.FC = () => {
             key: 'status',
             width: 130,
             render: (_, record) => statusTag(record),
+        },
+        {
+            title: (
+                <Tooltip title="Off = not sold to addresses a partner courier (Koombiyo) delivers to, e.g. chilled goods.">
+                    <Space size={4}>
+                        Outside area
+                        <InfoCircleOutlined style={{ color: '#94a3b8' }} />
+                    </Space>
+                </Tooltip>
+            ),
+            key: 'ships_out_of_area',
+            width: 120,
+            align: 'center',
+            render: (_, record) => (
+                <Switch
+                    size="small"
+                    checked={record.ships_out_of_area ?? true}
+                    loading={
+                        outOfAreaMutation.isPending &&
+                        outOfAreaMutation.variables?.ids.includes(record.inventory_id)
+                    }
+                    onChange={(value) =>
+                        outOfAreaMutation.mutate({ ids: [record.inventory_id], value })
+                    }
+                    aria-label={`Ship ${record.product_name} outside our own delivery area`}
+                />
+            ),
         },
         {
             title: 'Actions',
@@ -737,8 +782,40 @@ const BranchInventory: React.FC = () => {
             </div>
 
             <Card style={{ borderRadius: 14, border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.02)' }}>
+                {selectedIds.length > 0 && (
+                    <Space style={{ marginBottom: 12 }} wrap>
+                        <Text>{selectedIds.length} selected — ship outside our own delivery area:</Text>
+                        <Button
+                            size="small"
+                            loading={outOfAreaMutation.isPending}
+                            onClick={() =>
+                                outOfAreaMutation.mutate({ ids: selectedIds.map(String), value: true })
+                            }
+                        >
+                            Turn on
+                        </Button>
+                        <Button
+                            size="small"
+                            danger
+                            loading={outOfAreaMutation.isPending}
+                            onClick={() =>
+                                outOfAreaMutation.mutate({ ids: selectedIds.map(String), value: false })
+                            }
+                        >
+                            Turn off
+                        </Button>
+                        <Button size="small" type="text" onClick={() => setSelectedIds([])}>
+                            Clear selection
+                        </Button>
+                    </Space>
+                )}
                 <Table
                     rowKey="inventory_id"
+                    rowSelection={{
+                        selectedRowKeys: selectedIds,
+                        onChange: (keys) => setSelectedIds(keys),
+                        preserveSelectedRowKeys: true,
+                    }}
                     columns={columns}
                     dataSource={data?.items ?? []}
                     loading={isLoading}
@@ -879,6 +956,15 @@ const BranchInventory: React.FC = () => {
                             </Form.Item>
 
                             <Form.Item label="Quick Sale" name="is_on_sale" valuePropName="checked">
+                                <Switch />
+                            </Form.Item>
+
+                            <Form.Item
+                                label="Ships outside our own delivery area"
+                                name="ships_out_of_area"
+                                valuePropName="checked"
+                                tooltip="Off = not sold to addresses a partner courier (Koombiyo) delivers to, e.g. chilled goods."
+                            >
                                 <Switch />
                             </Form.Item>
 

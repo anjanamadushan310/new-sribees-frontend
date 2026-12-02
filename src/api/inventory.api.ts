@@ -47,6 +47,8 @@ export interface InventoryItem {
     global_referral_commission_percentage: number | null;
     effective_referral_commission: number;
     is_on_sale: boolean;
+    /** May this go to an address a partner courier (Koombiyo) delivers to? Chilled = off. */
+    ships_out_of_area?: boolean;
     stock_quantity: number;
     reserved_quantity: number;
     available_quantity: number;
@@ -148,6 +150,7 @@ export interface InventoryUpdatePayload {
     cashback_percentage?: number | null;
     is_on_sale?: boolean;
     is_active?: boolean;
+    ships_out_of_area?: boolean;
 }
 
 /** A global-catalog product this branch does not stock yet. */
@@ -234,6 +237,18 @@ export const inventoryApi = {
         const res = await apiClient.put<InventoryUpdateWire>(
             `/admin/inventory/${inventoryId}`,
             payload
+        );
+        return res.data.data;
+    },
+
+    /** Switch "ships outside our own delivery area" on or off for many rows at once. */
+    setShipsOutOfArea: async (
+        inventoryIds: string[],
+        shipsOutOfArea: boolean
+    ): Promise<{ updated: number; requested: number }> => {
+        const res = await apiClient.post<{ success: boolean; data: { updated: number; requested: number } }>(
+            '/admin/inventory/ships-out-of-area',
+            { inventory_ids: inventoryIds, ships_out_of_area: shipsOutOfArea }
         );
         return res.data.data;
     },
