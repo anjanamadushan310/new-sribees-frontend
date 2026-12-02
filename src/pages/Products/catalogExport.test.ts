@@ -12,10 +12,10 @@ vi.mock('write-excel-file/browser', () => ({ default: writeWorkbook }));
 it('exports every page with the selected filters and preserves SKU text', async () => {
     const product = (id: string, sku: string) => ({
         product_id: id, name: 'Munchee Cream Cracker', sku, brand: 'CBL', sub_brand: 'Munchee',
-        price: 420, discount_price: 400, stock_quantity: 11, reserved_quantity: 2,
+        sourcing_group: 'external_daily', price: 420, discount_price: 400, stock_quantity: 11, reserved_quantity: 2,
         available_quantity: 9, units_sold_30d: 5, is_active: true,
     }) as AdminProduct;
-    const filters = { brand: 'cbl', sub_brand: 'munchee', category_id: 'snacks', branch_id: 'matugama' };
+    const filters = { brand: 'cbl', sub_brand: 'munchee', category_id: 'snacks', branch_id: 'matugama', sourcing_group: 'external' } as const;
     const list = vi.spyOn(productsApi, 'list')
         .mockResolvedValueOnce({ products: [product('1', '001')], total: 2, page: 1, limit: 100, total_pages: 2 })
         .mockResolvedValueOnce({ products: [product('2', '002')], total: 2, page: 2, limit: 100, total_pages: 2 });
@@ -28,8 +28,8 @@ it('exports every page with the selected filters and preserves SKU text', async 
         ]);
         expect(writeWorkbook).toHaveBeenCalledWith([
             expect.any(Array),
-            expect.arrayContaining(['CBL', 'Munchee', '001', 'Matugama', 420, 400, 11, 2, 9, 5]),
-            expect.arrayContaining(['CBL', 'Munchee', '002', 'Matugama', 420, 400, 11, 2, 9, 5]),
+            expect.arrayContaining(['CBL', 'Munchee', '001', 'Matugama', 'Other', 420, 400, 11, 2, 9, 5]),
+            expect.arrayContaining(['CBL', 'Munchee', '002', 'Matugama', 'Other', 420, 400, 11, 2, 9, 5]),
         ], expect.objectContaining({ sheet: 'Products' }));
         expect(toFile).toHaveBeenCalledWith('sribees-product-catalog-Matugama.xlsx');
     } finally {
