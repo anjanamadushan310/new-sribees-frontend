@@ -40,6 +40,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tansta
 import { productsApi, PRICE_REVIEW_LEVELS } from '../../api/products.api';
 import type { AdminProduct, ProductMovement, StockState, PriceReviewLevel, ProductListParams } from '../../api/products.api';
 import { branchesApi } from '../../api/branches.api';
+import { CATALOG_SOURCING_LABELS } from '../../api/inventory.api';
 import { categoriesApi } from '../../api/categories.api';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuthStore } from '../../store/authStore';
@@ -261,6 +262,7 @@ const ProductList: React.FC = () => {
     const [subBrand, setSubBrand] = useState('');
     const isSuperAdmin = role === AdminRole.SUPER_ADMIN;
     const [reportBranchId, setReportBranchId] = useState<string>();
+    const [sourcingGroup, setSourcingGroup] = useState<ProductListParams['sourcing_group']>();
     const { data: branches = [], isError: branchesUnavailable } = useQuery({
         queryKey: ['admin', 'branches'],
         queryFn: branchesApi.list,
@@ -298,6 +300,7 @@ const ProductList: React.FC = () => {
         brand: isSuperAdmin ? brand.trim() || undefined : undefined,
         sub_brand: isSuperAdmin ? subBrand.trim() || undefined : undefined,
         branch_id: isSuperAdmin ? reportBranchId : undefined,
+        sourcing_group: isSuperAdmin && reportBranchId ? sourcingGroup : undefined,
         category_id: categoryId,
         subcategory_id: subcategoryId,
         is_active: isActive,
@@ -361,6 +364,7 @@ const ProductList: React.FC = () => {
         setBrand('');
         setSubBrand('');
         setReportBranchId(undefined);
+        setSourcingGroup(undefined);
         setCategoryId(undefined);
         setSubcategoryId(undefined);
         setPriceReviewLevel(undefined);
@@ -515,6 +519,14 @@ const ProductList: React.FC = () => {
             sorter: (a: AdminProduct, b: AdminProduct) =>
                 a.stock_quantity - b.stock_quantity,
         },
+        ...(reportBranchId ? [{
+            title: 'Source',
+            key: 'sourcing_group',
+            width: 115,
+            render: (_: unknown, record: AdminProduct) => record.sourcing_group
+                ? CATALOG_SOURCING_LABELS[record.sourcing_group]
+                : 'Unclassified',
+        }] : []),
         ...(reportBranchId ? [{
             title: 'Available Stock',
             key: 'available_quantity',
@@ -921,8 +933,27 @@ const ProductList: React.FC = () => {
                                     allowClear showSearch optionFilterProp="label"
                                     style={{ width: 190 }}
                                     value={reportBranchId}
-                                    onChange={(value) => { setPage(1); setReportBranchId(value); }}
+                                    onChange={(value) => {
+                                        setPage(1);
+                                        setReportBranchId(value);
+                                        if (!value) setSourcingGroup(undefined);
+                                    }}
                                     options={branches.map((branch) => ({ label: branch.name, value: branch.branch_id }))}
+                                />
+                            )}
+                            {isSuperAdmin && (
+                                <Select<'store' | 'external'>
+                                    aria-label="Filter by product source"
+                                    placeholder={reportBranchId ? 'All sources' : 'Select branch for source'}
+                                    disabled={!reportBranchId}
+                                    allowClear
+                                    style={{ width: 190 }}
+                                    value={sourcingGroup}
+                                    onChange={(value) => { setPage(1); setSourcingGroup(value); }}
+                                    options={[
+                                        { label: 'Our Store', value: 'store' },
+                                        { label: 'Other', value: 'external' },
+                                    ]}
                                 />
                             )}
                             {isSuperAdmin && (

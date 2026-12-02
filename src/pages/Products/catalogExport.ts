@@ -1,3 +1,4 @@
+import { CATALOG_SOURCING_LABELS } from '../../api/inventory.api';
 import { productsApi, type AdminProduct, type ProductListParams } from '../../api/products.api';
 
 export async function downloadCatalogWorkbook(filters: ProductListParams, branchName?: string): Promise<number> {
@@ -16,14 +17,15 @@ export async function downloadCatalogWorkbook(filters: ProductListParams, branch
     const byBranch = Boolean(filters.branch_id);
     const header = [
         'Product', 'Brand', 'Sub-brand', 'SKU', 'Category', 'Subcategory',
-        ...(byBranch ? ['Branch', 'Base price (LKR)', 'Selling price (LKR)', 'Marked price (LKR)',
+        ...(byBranch ? ['Branch', 'Source', 'Base price (LKR)', 'Selling price (LKR)', 'Marked price (LKR)',
             'Stock on hand', 'Reserved', 'Available', 'Stock on hand (kg)', 'Stock count unit']
             : ['Base price (LKR)', 'Stock across branches']),
         'Units sold (30 days)', 'Quick Sale', 'Status',
     ];
     const rows = Array.from(products.values(), (p) => [
         p.name, p.brand ?? null, p.sub_brand ?? null, p.sku ?? null, p.category?.name ?? null, p.subcategory?.name ?? null,
-        ...(byBranch ? [branchName ?? null, p.price ?? null, p.discount_price ?? p.price ?? null,
+        ...(byBranch ? [branchName ?? null, p.sourcing_group ? CATALOG_SOURCING_LABELS[p.sourcing_group] : 'Unclassified',
+            p.price ?? null, p.discount_price ?? p.price ?? null,
             p.compare_at_price ?? null, p.stock_quantity, p.reserved_quantity ?? null,
             p.available_quantity ?? null, p.stock_grams == null ? null : p.stock_grams / 1000,
             p.stock_mode === 'loose' ? 'Smallest packs' : p.stock_mode === 'packed' ? 'Packs' : 'Units']

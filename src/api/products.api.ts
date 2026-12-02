@@ -7,6 +7,7 @@
  * object and an images array of objects; the types below match that wire shape.
  */
 import apiClient from './client';
+import type { SourcingGroup } from './inventory.api';
 import type { WeightOption } from './weightOptions.api';
 
 /**
@@ -89,6 +90,7 @@ export interface AdminProduct {
     global_price?: number | null;
     compare_at_price?: number | null;
     stock_quantity: number;
+    sourcing_group?: SourcingGroup | null;
     reserved_quantity?: number;
     available_quantity?: number;
     stock_grams?: number | null;
@@ -203,6 +205,7 @@ export interface ProductListParams {
     brand?: string;
     sub_brand?: string;
     branch_id?: string;
+    sourcing_group?: 'store' | 'external';
     category_id?: string;
     subcategory_id?: string;
     is_active?: boolean;

@@ -13,6 +13,12 @@ export type InventoryStockState = 'all' | 'in' | 'low' | 'out';
 export type SourcingGroup = 'store' | 'external_daily' | 'external_slow';
 export type SourcingFilter = SourcingGroup | 'external' | 'unclassified';
 
+export const CATALOG_SOURCING_LABELS: Record<SourcingGroup, string> = {
+    store: 'Our Store',
+    external_daily: 'Other',
+    external_slow: 'Other',
+};
+
 export interface InventoryItem {
     inventory_id: string;
     product_id: string;
