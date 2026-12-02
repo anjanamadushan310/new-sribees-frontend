@@ -66,13 +66,25 @@ describe('BranchInventory commission', () => {
 
     it('filters the branch inventory by sourcing group and review priority', async () => {
         signIn(AdminRole.BRANCH_MANAGER, { branch_id: 'b-1' });
+        const defaultResponse = await inventory.list({ page: 1, limit: 10 });
+        inventory.list.mockImplementation(async ({ sourcing_group } = {}) => {
+            if (sourcing_group === 'store') {
+                return { ...defaultResponse, total: 192, total_pages: 20 };
+            }
+            if (sourcing_group === 'external_daily') {
+                return { ...defaultResponse, items: [], total: 0, total_pages: 0 };
+            }
+            return defaultResponse;
+        });
         renderPage(<BranchInventory />);
         await screen.findByText('Samba Rice 5kg');
+        expect(screen.getByRole('status')).toHaveTextContent('2 matching items');
 
         fireEvent.click(screen.getByRole('radio', { name: 'Our Store' }));
         await waitFor(() => expect(inventory.list).toHaveBeenLastCalledWith(
             expect.objectContaining({ page: 1, sourcing_group: 'store' }),
         ));
+        expect(await screen.findByText('192 matching items')).toBeVisible();
         fireEvent.click(screen.getByRole('radio', { name: 'Other Products' }));
         await waitFor(() => expect(inventory.list).toHaveBeenLastCalledWith(
             expect.objectContaining({ page: 1, sourcing_group: 'external' }),
@@ -82,6 +94,7 @@ describe('BranchInventory commission', () => {
         await waitFor(() => expect(inventory.list).toHaveBeenLastCalledWith(
             expect.objectContaining({ page: 1, sourcing_group: 'external_daily' }),
         ));
+        expect(await screen.findByText('0 matching items')).toBeVisible();
     });
 
     it('shows what each product earns and where the rate comes from', async () => {
