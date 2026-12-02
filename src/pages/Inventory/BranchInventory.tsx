@@ -233,7 +233,7 @@ const BranchInventory: React.FC = () => {
         { page, pageSize, search, categoryId, subcategoryId, priceReviewLevel, stockState, branchId, sourcingFilter },
     ];
 
-    const { data, isLoading, isError } = useQuery({
+    const { data, isLoading, isError, isPlaceholderData } = useQuery({
         queryKey,
         queryFn: () =>
             inventoryApi.list({
@@ -570,12 +570,21 @@ const BranchInventory: React.FC = () => {
                     alignItems: 'center',
                 }}
             >
-                <Title level={3} style={{ margin: 0 }}>
-                    <Space>
-                        <InboxOutlined />
-                        Branch Inventory
-                    </Space>
-                </Title>
+                <div>
+                    <Title level={3} style={{ margin: 0 }}>
+                        <Space>
+                            <InboxOutlined />
+                            Branch Inventory
+                        </Space>
+                    </Title>
+                    <Text type="secondary" role="status">
+                        {isError
+                            ? 'Item count unavailable'
+                            : !data || isPlaceholderData
+                                ? 'Loading item count…'
+                                : `${data.total.toLocaleString('en-LK')} matching ${data.total === 1 ? 'item' : 'items'}`}
+                    </Text>
+                </div>
                 <Tooltip
                     title={
                         canAdd
