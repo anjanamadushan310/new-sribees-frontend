@@ -41,6 +41,7 @@ import { customersApi } from '../../api/customers.api';
 import { slt } from '../../utils/datetime';
 import { useAuthStore } from '../../store/authStore';
 import ActivityTimeline from '../../components/common/ActivityTimeline';
+import CustomerWalletSection from './CustomerWalletSection';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -567,6 +568,16 @@ export const CustomerProfileDrawer: React.FC<CustomerProfileDrawerProps> = ({
                             </Col>
                         </Row>
                     </div>
+
+                    {/* SRIBEES Wallet: balance, cashback on hold, history; super admin adjusts */}
+                    {customerId && (
+                        <CustomerWalletSection
+                            userId={customerId}
+                            customerName={profile.full_name || profile.email || 'this customer'}
+                            customerNic={profile.nic}
+                            closed={profile.is_deleted || !profile.is_active}
+                        />
+                    )}
 
                     {/* Order History Table with Filter Bar */}
                     <div
