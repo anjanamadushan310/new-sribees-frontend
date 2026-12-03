@@ -7,7 +7,7 @@
  * Catalog Eligibility, an announcement push when the coupon starts (Public /
  * Specific Customers only), and Financial Safety rules.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Card,
     Table,
@@ -171,7 +171,14 @@ const CouponList: React.FC = () => {
     // The push carries the code, so a hidden code only goes to the customers
     // it was made for (the server enforces the same rule).
     const audienceType = Form.useWatch('target_customer_type', form);
-    const canNotify = !!isPublic || audienceType === 'specific';
+    const canNotify = !!isPublic || audienceType === 'specific' || audienceType === 'invited';
+    // An invite coupon is listed in Offers (to invited customers only), never
+    // first-order-only (it waits for the second order by itself) and always
+    // has a budget -- the server refuses anything else.
+    const isInvite = targetCustomerType === 'invited';
+    useEffect(() => {
+        if (isInvite) form.setFieldsValue({ is_public: true, first_order_only: false });
+    }, [isInvite, form]);
 
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -486,7 +493,7 @@ const CouponList: React.FC = () => {
                 values.discount_type === 'percentage' ? (values.max_discount_amount ?? null) : null,
             usage_limit: values.usage_limit ?? null,
             per_user_limit: values.per_user_limit ?? null,
-            is_public: values.is_public ?? false,
+            is_public: values.target_customer_type === 'invited' ? true : (values.is_public ?? false),
             // The popup lists public offers only; a private code never shows.
             show_in_popup: (values.is_public ?? false) && (values.show_in_popup ?? false),
             popup_priority: values.popup_priority ?? 0,
@@ -496,7 +503,8 @@ const CouponList: React.FC = () => {
             budget_cap: values.budget_cap ?? null,
             auto_stop_on_budget: values.auto_stop_on_budget ?? true,
             exclude_quick_sale: false,
-            first_order_only: values.first_order_only ?? false,
+            first_order_only:
+                values.target_customer_type === 'invited' ? false : (values.first_order_only ?? false),
             category_ids: values.eligibility === 'categories' ? (values.category_ids ?? []) : [],
 
             // Targeted Promotions & Customer Eligibility
@@ -505,7 +513,9 @@ const CouponList: React.FC = () => {
             whitelisted_customers:
                 values.target_customer_type === 'specific' ? whitelistedCustomers : [],
             notify_customers:
-                (values.is_public || values.target_customer_type === 'specific') &&
+                (values.is_public ||
+                    values.target_customer_type === 'specific' ||
+                    values.target_customer_type === 'invited') &&
                 (values.notify_customers ?? false),
         };
 
@@ -556,6 +566,11 @@ const CouponList: React.FC = () => {
                         {c.target_customer_type === 'specific' && (
                             <Tag color="gold" style={{ marginInlineEnd: 0, fontSize: 11 }}>
                                 Whitelist ({c.whitelisted_customers?.length ?? 0})
+                            </Tag>
+                        )}
+                        {c.target_customer_type === 'invited' && (
+                            <Tag color="purple" icon={<UserAddOutlined />} style={{ marginInlineEnd: 0, fontSize: 11 }}>
+                                Invite
                             </Tag>
                         )}
                         {c.is_network_wide ? (
@@ -1013,7 +1028,7 @@ const CouponList: React.FC = () => {
                         valuePropName="checked"
                         extra="Public: Visible in mobile app 'Available Offers'. Private: Only usable when code is typed."
                     >
-                        <Switch checkedChildren="Public" unCheckedChildren="Private" />
+                        <Switch checkedChildren="Public" unCheckedChildren="Private" disabled={isInvite} />
                     </Form.Item>
 
                     <Row gutter={16}>
@@ -1051,9 +1066,30 @@ const CouponList: React.FC = () => {
                                 { label: 'All Customers', value: 'all' },
                                 { label: 'Specific Customers (Whitelist)', value: 'specific' },
                                 { label: 'Customer Tier', value: 'tier' },
+                                { label: 'Invite Code Sign-ups', value: 'invited' },
                             ]}
                         />
                     </Form.Item>
+
+                    {isInvite && (
+                        <Alert
+                            type="info"
+                            showIcon
+                            icon={<InfoCircleOutlined />}
+                            style={{ marginBottom: 16 }}
+                            message="Only for customers who joined with an invite code"
+                            description={
+                                <>
+                                    Anyone who entered a friend's or a Partner's invite code before their first
+                                    order sees this offer in the app; nobody else can see or use it. If a First
+                                    order coupon is also open to them, this one waits for their second order, so
+                                    they get both. A Total campaign budget is required, Once per customer is
+                                    recommended, and All branches is best: a branch-only invite coupon is pushed
+                                    only to invitees who have already ordered from that branch.
+                                </>
+                            }
+                        />
+                    )}
 
                     {targetCustomerType === 'tier' && (
                         <Card size="small" style={{ background: '#f8fafc', marginBottom: 16 }}>
@@ -1281,10 +1317,18 @@ const CouponList: React.FC = () => {
                     <Form.Item
                         label="Total campaign budget"
                         name="budget_cap"
-                        dependencies={['usage_limit']}
+                        dependencies={['usage_limit', 'target_customer_type']}
                         rules={[
                             ({ getFieldValue }) => ({
                                 validator(_, value) {
+                                    if (
+                                        getFieldValue('target_customer_type') === 'invited' &&
+                                        (value == null || value === '')
+                                    ) {
+                                        return Promise.reject(
+                                            new Error('An invite coupon needs a Total campaign budget.')
+                                        );
+                                    }
                                     const usageLimit = getFieldValue('usage_limit');
                                     if ((value == null || value === '') && (usageLimit == null || usageLimit === '')) {
                                         return Promise.reject(
@@ -1356,6 +1400,7 @@ const CouponList: React.FC = () => {
                         <Switch
                             checkedChildren="First order only"
                             unCheckedChildren="Any order"
+                            disabled={isInvite}
                         />
                     </Form.Item>
 

@@ -5,7 +5,8 @@
 import apiClient from './client';
 
 export type DiscountType = 'percentage' | 'fixed';
-export type TargetCustomerType = 'all' | 'specific' | 'tier';
+// 'invited': customers who joined with an invite code (a customer's or a Partner's).
+export type TargetCustomerType = 'all' | 'specific' | 'tier' | 'invited';
 export type CustomerTierOption = 'GOLD' | 'SILVER' | 'MEMBER' | 'INACTIVE';
 
 /**
