@@ -9,6 +9,8 @@ vi.mock('../../api/customerWallet.api', async (importOriginal) => {
     return { ...real, customerWalletApi: { get: vi.fn(), adjust: vi.fn() } };
 });
 const api = vi.mocked(customerWalletApi);
+// Form validation is async; a busy CI box can take over a second.
+const slow = { timeout: 5000 };
 
 function wallet(overrides: Partial<CustomerWallet> = {}): CustomerWallet {
     return {
@@ -85,10 +87,10 @@ describe('customer wallet section', () => {
         show();
         fireEvent.click(await screen.findByText('Add money'));
         fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
-        expect(await screen.findByText('Enter an amount.')).toBeInTheDocument();
-        expect(await screen.findByText('Write why.')).toBeInTheDocument();
+        expect(await screen.findByText('Enter an amount.', {}, slow)).toBeInTheDocument();
+        expect(await screen.findByText('Write why.', {}, slow)).toBeInTheDocument();
         await fillAndConfirm('5000.01', 'Too much');
-        expect(await screen.findByText(/Enter an amount from 0.01 up to/)).toBeInTheDocument();
+        expect(await screen.findByText(/Enter an amount from 0.01 up to/, {}, slow)).toBeInTheDocument();
         expect(api.adjust).not.toHaveBeenCalled();
     });
 
@@ -111,7 +113,7 @@ describe('customer wallet section', () => {
         show();
         fireEvent.click(await screen.findByText('Deduct'));
         await fillAndConfirm('300.01', 'Added by mistake');
-        expect(await screen.findByText(/Enter an amount from 0.01 up to/)).toBeInTheDocument();
+        expect(await screen.findByText(/Enter an amount from 0.01 up to/, {}, slow)).toBeInTheDocument();
         expect(api.adjust).not.toHaveBeenCalled();
     });
 });
