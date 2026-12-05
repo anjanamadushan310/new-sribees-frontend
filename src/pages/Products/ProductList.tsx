@@ -19,6 +19,8 @@ import {
     Tooltip,
     Row,
     Col,
+    Popover,
+    Typography,
 } from 'antd';
 import {
     PlusOutlined,
@@ -36,7 +38,7 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { productsApi, PRICE_REVIEW_LEVELS } from '../../api/products.api';
 import type { AdminProduct, ProductMovement, StockState, PriceReviewLevel, ProductListParams } from '../../api/products.api';
 import { branchesApi } from '../../api/branches.api';
@@ -316,7 +318,6 @@ const ProductList: React.FC = () => {
     const { data, isLoading, isFetching, isError } = useQuery({
         queryKey: ['admin', 'products', listParams],
         queryFn: () => productsApi.list(listParams),
-        placeholderData: keepPreviousData,
     });
 
     const exportCatalog = useMutation({
@@ -416,6 +417,11 @@ const ProductList: React.FC = () => {
                                     <span style={{ fontSize: 11, color: '#cbd5e1' }}>No SKU</span>
                                 )}
                             </div>
+                            {reportBranchId && (
+                                <Typography.Text copyable style={{ fontSize: 11, overflowWrap: 'anywhere' }}>
+                                    {record.product_id}
+                                </Typography.Text>
+                            )}
                         </div>
                     </div>
                 );
@@ -520,6 +526,52 @@ const ProductList: React.FC = () => {
                 a.stock_quantity - b.stock_quantity,
         },
         ...(reportBranchId ? [{
+            title: 'Batch Expiry',
+            key: 'batch_expiry',
+            width: 145,
+            render: (_: unknown, record: AdminProduct) => {
+                const batches = record.inventory_report?.batches;
+                if (!batches) return 'Unavailable';
+                if (!batches.length) return 'No batches';
+                return (
+                    <Popover
+                        trigger="click"
+                        title={`Batch expiry for ${record.name}`}
+                        content={
+                            <div style={{ maxHeight: 300, maxWidth: '85vw', overflow: 'auto' }}>
+                                <Table
+                                    size="small"
+                                    rowKey="batch_id"
+                                    pagination={false}
+                                    dataSource={batches}
+                                    columns={[
+                                        { title: 'Batch', dataIndex: 'label' },
+                                        { title: 'Expiry date', dataIndex: 'expires_on', render: (date: string | null) => date ?? 'Not recorded' },
+                                        { title: 'Remaining', dataIndex: 'remaining', align: 'right' },
+                                    ]}
+                                />
+                            </div>
+                        }
+                    >
+                        <Button type="link" style={{ paddingInline: 0 }}>
+                            {batches.length} {batches.length === 1 ? 'batch' : 'batches'}
+                        </Button>
+                    </Popover>
+                );
+            },
+        }] : []),
+        ...(reportBranchId ? [{
+            title: (
+                <Tooltip title="All recorded delivered units for this branch, excluding free gifts.">
+                    Sold Quantity
+                </Tooltip>
+            ),
+            key: 'sold_quantity',
+            width: 145,
+            render: (_: unknown, record: AdminProduct) =>
+                record.inventory_report?.sold_quantity.toLocaleString('en-LK') ?? '—',
+        }] : []),
+        ...(reportBranchId ? [{
             title: 'Source',
             key: 'sourcing_group',
             width: 115,
@@ -576,16 +628,24 @@ const ProductList: React.FC = () => {
             },
         },
         {
-            title: isBranchScoped || reportBranchId ? 'Selling Price' : 'Base Price',
+            title: reportBranchId ? 'Sale Price' : isBranchScoped ? 'Selling Price' : 'Base Price',
             key: 'price',
-            width: 140,
-            render: (_, record) => (
+            width: reportBranchId ? 190 : 140,
+            render: (_, record) => reportBranchId ? (
+                record.inventory_report ? (
+                    <div>
+                        <div className="product-price-main">{formatLKR(record.inventory_report.sale_price)}</div>
+                        <div style={{ fontSize: 12 }}>Base Price {formatLKR(record.inventory_report.base_price)}</div>
+                        <Tooltip title="The current batch's listed price, the marked price, or the branch base price when a marked price is unavailable.">
+                            <div style={{ fontSize: 12 }}>MRP {formatLKR(record.inventory_report.mrp)}</div>
+                        </Tooltip>
+                        <div style={{ fontSize: 12 }}>Discount {formatLKR(record.inventory_report.discount_amount)}</div>
+                    </div>
+                ) : 'Unavailable'
+            ) : (
                 <div>
-                    <div className="product-price-main">{formatLKR(reportBranchId ? record.discount_price ?? displayPrice(record) : displayPrice(record))}</div>
-                    {reportBranchId && record.discount_price != null && (
-                        <div style={{ fontSize: 12, color: '#64748b' }}>Base {formatLKR(record.price)}</div>
-                    )}
-                    {(isBranchScoped || reportBranchId) && record.branch_price == null ? (
+                    <div className="product-price-main">{formatLKR(displayPrice(record))}</div>
+                    {isBranchScoped && record.branch_price == null ? (
                         <span style={{ fontSize: 10.5, color: '#64748b', background: '#f8fafc', padding: '1px 5px', borderRadius: 4 }}>
                             Catalog price
                         </span>

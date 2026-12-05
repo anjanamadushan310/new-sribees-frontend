@@ -48,6 +48,21 @@ export interface ProductCategoryRef {
     image_url?: string | null;
 }
 
+export interface BranchProductReport {
+    base_price: number;
+    mrp: number;
+    sale_price: number;
+    discount_amount: number;
+    sold_quantity: number;
+    batches: {
+        batch_id: string;
+        label: string;
+        expires_on: string | null;
+        remaining: number;
+        quantity_received: number;
+    }[];
+}
+
 // Product as returned by the admin list/detail endpoints.
 export interface AdminProduct {
     product_id: string;
@@ -93,6 +108,8 @@ export interface AdminProduct {
     sourcing_group?: SourcingGroup | null;
     reserved_quantity?: number;
     available_quantity?: number;
+    /** Present in the Super Admin catalog when a branch is explicitly selected. */
+    inventory_report?: BranchProductReport;
     stock_grams?: number | null;
     discount_price?: number | null;
     weight?: number | null;
